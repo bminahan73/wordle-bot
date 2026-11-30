@@ -1,0 +1,73 @@
+name: Update daily Wordle data
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/update-daily-wordle.yml"
+  schedule:
+    - cron: "13 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-daily-data:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Fetch nearby daily Wordle solutions
+        run: |
+          python - <<'PY'
+          import json
+          from datetime import datetime, timedelta, timezone
+          from pathlib import Path
+          from urllib.request import Request, urlopen
+
+          utc_today = datetime.now(timezone.utc).date()
+          fetched = {}
+
+          # Cover visitors in time zones from UTC-12 through UTC+14.
+          for offset in (-1, 0, 1):
+              puzzle_date = utc_today + timedelta(days=offset)
+              date_key = puzzle_date.isoformat()
+              url = f"https://www.nytimes.com/svc/wordle/v2/{date_key}.json"
+              request = Request(url, headers={"User-Agent": "Mozilla/5.0 WordleBot"})
+              try:
+                  with urlopen(request, timeout=20) as response:
+                      payload = json.load(response)
+                  solution = payload.get("solution")
+                  if isinstance(solution, str) and len(solution) == 5:
+                      fetched[date_key] = solution.lower()
+                      print(f"Fetched Wordle data for {date_key}")
+                  else:
+                      print(f"No published solution in response for {date_key}")
+              except Exception as error:
+                  print(f"Could not fetch {date_key}: {error}")
+
+          if not fetched:
+              raise SystemExit("No Wordle data was retrieved; leaving the existing file unchanged.")
+
+          path = Path("daily-solutions.json")
+          existing = json.loads(path.read_text()) if path.exists() else {}
+          merged = {**existing, **fetched}
+          cutoff = (utc_today - timedelta(days=4)).isoformat()
+          merged = {key: value for key, value in merged.items() if key >= cutoff}
+          path.write_text(json.dumps(merged, indent=2, sort_keys=True) + "\n")
+          PY
+
+      - name: Commit refreshed data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add daily-solutions.json
+          if git diff --cached --quiet; then
+            echo "Daily Wordle data is already current."
+            exit 0
+          fi
+          git commit -m "Update daily Wordle data"
+          git push

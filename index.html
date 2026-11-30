@@ -103,39 +103,81 @@
         }
         
         #todays-attempts {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
-            gap: 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            list-style: none;
+            margin: 1rem 0 1.25rem;
+        }
+
+        #todays-attempts li {
+            display: flex;
+            gap: 6px;
             list-style: none;
         }
-        
-        #todays-attempts li {
-            background: white;
-            border: 2px solid #d3d6da;
-            height: 60px;
+
+        .letter-tile {
+            width: 52px;
+            height: 52px;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 1.5rem;
+            border: 2px solid #d3d6da;
+            border-radius: 3px;
+            background: #fff;
+            color: var(--wordle-dark);
+            font-size: 1.7rem;
             font-weight: 700;
+            line-height: 1;
             text-transform: uppercase;
-            border-radius: 4px;
-            transition: all 0.3s ease;
-            animation: popIn 0.4s ease-out;
-            animation-fill-mode: both;
+            animation: tileFlip 0.45s ease-out both;
+            animation-delay: var(--tile-delay, 0s);
         }
-        
-        #todays-attempts li:nth-child(1) { animation-delay: 0.2s; }
-        #todays-attempts li:nth-child(2) { animation-delay: 0.4s; }
-        #todays-attempts li:nth-child(3) { animation-delay: 0.6s; }
-        #todays-attempts li:nth-child(4) { animation-delay: 0.8s; }
-        
-        #todays-attempts li:last-child {
-            background-color: var(--wordle-green);
-            color: white;
+
+        .letter-tile[data-state="correct"] {
+            background: var(--wordle-green);
             border-color: var(--wordle-green);
-            transform: scale(1.05);
+            color: #fff;
         }
+
+        .letter-tile[data-state="present"] {
+            background: var(--wordle-yellow);
+            border-color: var(--wordle-yellow);
+            color: #fff;
+        }
+
+        .letter-tile[data-state="absent"] {
+            background: var(--wordle-gray);
+            border-color: var(--wordle-gray);
+            color: #fff;
+        }
+
+        .guess-legend {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 1rem;
+            color: var(--wordle-gray);
+            font-size: 0.85rem;
+        }
+
+        .legend-item {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .legend-swatch {
+            width: 14px;
+            height: 14px;
+            border-radius: 2px;
+            display: inline-block;
+        }
+
+        .legend-swatch.correct { background: var(--wordle-green); }
+        .legend-swatch.present { background: var(--wordle-yellow); }
+        .legend-swatch.absent { background: var(--wordle-gray); }
 
         .spoiler-warning {
             color: var(--wordle-gray);
@@ -159,6 +201,11 @@
             50% { opacity: 1; transform: scale(1.1); }
             100% { opacity: 1; transform: scale(1); }
         }
+
+        @keyframes tileFlip {
+            0% { opacity: 0; transform: rotateX(90deg); }
+            100% { opacity: 1; transform: rotateX(0); }
+        }
         
         @media (max-width: 600px) {
             body {
@@ -171,6 +218,16 @@
             
             #todays-results {
                 padding: 1.5rem;
+            }
+
+            .letter-tile {
+                width: min(15vw, 48px);
+                height: min(15vw, 48px);
+                font-size: 1.45rem;
+            }
+
+            #todays-attempts li {
+                gap: 4px;
             }
         }
 
@@ -315,8 +372,13 @@
         </div>
         
         <h2 class="attempts-title">Guesses:</h2>
-        <ol id="todays-attempts">
+        <ol id="todays-attempts" aria-label="Wordle guesses">
         </ol>
+        <div class="guess-legend" aria-label="Letter color key">
+            <span class="legend-item"><span class="legend-swatch correct"></span>Correct spot</span>
+            <span class="legend-item"><span class="legend-swatch present"></span>Wrong spot</span>
+            <span class="legend-item"><span class="legend-swatch absent"></span>Not in word</span>
+        </div>
     </div>
 </body>
 </html>

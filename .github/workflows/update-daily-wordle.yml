@@ -1,21 +1,28 @@
-name: Update daily Wordle data
+name: Deploy Wordle Bot to GitHub Pages
 
 on:
   push:
     branches:
       - main
-    paths:
-      - ".github/workflows/update-daily-wordle.yml"
   schedule:
     - cron: "13 */6 * * *"
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
 
 jobs:
-  update-daily-data:
+  deploy:
     runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -50,7 +57,7 @@ jobs:
                   print(f"Could not fetch {date_key}: {error}")
 
           if not fetched:
-              raise SystemExit("No Wordle data was retrieved; leaving the existing file unchanged.")
+              raise SystemExit("No Wordle data was retrieved; deployment stopped.")
 
           path = Path("daily-solutions.json")
           existing = json.loads(path.read_text()) if path.exists() else {}
@@ -60,14 +67,14 @@ jobs:
           path.write_text(json.dumps(merged, indent=2, sort_keys=True) + "\n")
           PY
 
-      - name: Commit refreshed data
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add daily-solutions.json
-          if git diff --cached --quiet; then
-            echo "Daily Wordle data is already current."
-            exit 0
-          fi
-          git commit -m "Update daily Wordle data"
-          git push
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload static site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

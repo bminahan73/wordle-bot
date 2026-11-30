@@ -119,8 +119,15 @@
                 }
             }
 
-            attempts.push(words[guessIndex]);
             const feedback = feedbackMatrix[guessIndex * wordCount + solutionIndex];
+            const states = [];
+            for (let position = 0; position < 5; position++) {
+                const placeValue = Math.pow(3, 4 - position);
+                const state = Math.floor(feedback / placeValue) % 3;
+                states.push(state === 2 ? "correct" : state === 1 ? "present" : "absent");
+            }
+            attempts.push({ word: words[guessIndex], states });
+
             if (feedback === 242) {
                 solved = true;
                 break;
@@ -146,10 +153,21 @@
             : "NO 😢";
 
         elements.attempts.replaceChildren();
-        result.attempt.forEach(word => {
-            const item = document.createElement("li");
-            item.textContent = word;
-            elements.attempts.appendChild(item);
+        result.attempt.forEach((guess, rowIndex) => {
+            const row = document.createElement("li");
+            row.setAttribute("aria-label", "Guess " + (rowIndex + 1) + ": " + guess.word);
+
+            for (let position = 0; position < 5; position++) {
+                const tile = document.createElement("span");
+                tile.className = "letter-tile";
+                tile.textContent = guess.word[position];
+                tile.dataset.state = guess.states[position];
+                tile.style.setProperty("--tile-delay", (rowIndex * 0.18 + position * 0.12) + "s");
+                tile.setAttribute("aria-label", guess.word[position] + ": " + guess.states[position]);
+                row.appendChild(tile);
+            }
+
+            elements.attempts.appendChild(row);
         });
 
         elements.status.textContent = "Results loaded for " + date + ".";
@@ -160,8 +178,8 @@
         let resultsVisible = false;
 
         function animateAttempts() {
-            elements.attempts.querySelectorAll("li").forEach((attempt, index) => {
-                attempt.style.animation = "popIn 0.4s ease-out " + (index * 0.2) + "s both";
+            elements.attempts.querySelectorAll(".letter-tile").forEach(tile => {
+                tile.style.animationPlayState = "running";
             });
         }
 
@@ -207,7 +225,7 @@
             .map(word => word.trim().toLowerCase())
             .filter(word => /^[a-z]{5}$/.test(word));
 
-        const cacheKey = "wordle-bot:" + date + ":" + solution;
+        const cacheKey = "wordle-bot:v2:" + date + ":" + solution;
         let result = null;
         try {
             const cached = localStorage.getItem(cacheKey);
@@ -216,7 +234,9 @@
             // Storage may be disabled; solving still works without it.
         }
 
-        if (!result || !Array.isArray(result.attempt)) {
+        if (!result || !Array.isArray(result.attempt) ||
+            !result.attempt.every(guess => guess && typeof guess.word === "string" &&
+                Array.isArray(guess.states) && guess.states.length === 5)) {
             elements.status.textContent = "Calculating the bot's guesses...";
             await new Promise(resolve => setTimeout(resolve, 30));
             result = solveWordle(solution.toLowerCase(), words);

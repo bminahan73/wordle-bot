@@ -46,11 +46,14 @@
     }
 
     function solveWordle(solution, words) {
-        const solutionIndex = words.indexOf(solution);
-        if (solutionIndex === -1) {
-            throw new Error('The daily solution "' + solution + '" is not in the local word list.');
+        // The NYT can use a valid answer that is missing from our curated local
+        // solution list. Include today's answer so it can still be evaluated
+        // as a candidate and used as a guess if the bot narrows it down.
+        if (!words.includes(solution)) {
+            words = words.concat(solution);
         }
 
+        const solutionIndex = words.indexOf(solution);
         const wordCount = words.length;
         const encodedWords = words.map(word =>
             Uint8Array.from(word, letter => letter.charCodeAt(0) - 97)
@@ -225,7 +228,7 @@
             .map(word => word.trim().toLowerCase())
             .filter(word => /^[a-z]{5}$/.test(word));
 
-        const cacheKey = "wordle-bot:v2:" + date + ":" + solution;
+        const cacheKey = "wordle-bot:v3:" + date + ":" + solution;
         let result = null;
         try {
             const cached = localStorage.getItem(cacheKey);
